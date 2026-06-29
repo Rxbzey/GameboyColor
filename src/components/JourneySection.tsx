@@ -73,7 +73,12 @@ export default function JourneySection() {
   }, []);
 
   return (
-    <section ref={sectionRef} className="journey-section" id="journey">
+    <section
+      ref={sectionRef}
+      className="journey-section"
+      id="journey"
+      data-nav-theme="light"
+    >
       <div className="journey-inner">
         <p className="journey-number">02</p>
         <div className="journey-copy">

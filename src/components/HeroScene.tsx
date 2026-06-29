@@ -1,27 +1,93 @@
 import { useMemo, useRef, useLayoutEffect } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
-import {
-  Bloom,
-  BrightnessContrast,
-  EffectComposer,
-  HueSaturation,
-  Noise,
-  SMAA,
-} from "@react-three/postprocessing";
-import { BlendFunction } from "postprocessing";
 import * as THREE from "three";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import gameBoyModelUrl from "../gameboy.glb?url";
+import gameBoyModelUrl from "../models/gameboy.glb?url";
 import { sceneMotion } from "../sceneMotion";
 
 gsap.registerPlugin(ScrollTrigger);
 
+type FadeMaterial = THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial;
+
+function getFadeMaterials(group: THREE.Group) {
+  const fadeMaterials: FadeMaterial[] = [];
+
+  group.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) {
+      return;
+    }
+
+    const materials = Array.isArray(child.material)
+      ? child.material
+      : [child.material];
+
+    materials.forEach((material) => {
+      if (
+        material instanceof THREE.MeshStandardMaterial ||
+        material instanceof THREE.MeshPhysicalMaterial
+      ) {
+        fadeMaterials.push(material);
+      }
+    });
+  });
+
+  return fadeMaterials;
+}
+
+function normalizeModel(scene: THREE.Group, targetSize: number) {
+  const clone = scene.clone(true);
+
+  clone.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) {
+      return;
+    }
+
+    child.castShadow = true;
+    child.receiveShadow = true;
+
+    const materials = (Array.isArray(child.material)
+      ? child.material
+      : [child.material]
+    ).map((material) => material.clone());
+
+    materials.forEach((material) => {
+      if (
+        material instanceof THREE.MeshStandardMaterial ||
+        material instanceof THREE.MeshPhysicalMaterial
+      ) {
+        material.envMapIntensity = 0.75;
+        material.transparent = true;
+        material.opacity = 0;
+        material.needsUpdate = true;
+      }
+    });
+
+    child.material = Array.isArray(child.material) ? materials : materials[0];
+  });
+
+  clone.updateMatrixWorld(true);
+
+  const bounds = new THREE.Box3().setFromObject(clone);
+  const center = bounds.getCenter(new THREE.Vector3());
+  const size = bounds.getSize(new THREE.Vector3());
+  const maxDimension = Math.max(size.x, size.y, size.z);
+  const normalizedScale = maxDimension > 0 ? targetSize / maxDimension : 1;
+
+  clone.position.copy(center).multiplyScalar(-1);
+
+  const normalized = new THREE.Group();
+  normalized.scale.setScalar(normalizedScale);
+  normalized.add(clone);
+
+  return normalized;
+}
+
 function FloatingGameBoy() {
   const groupRef = useRef<THREE.Group>(null);
   const modelRef = useRef<THREE.Group>(null);
-  const { scene } = useGLTF(gameBoyModelUrl);
+  const { scene: gameBoyScene } = useGLTF(gameBoyModelUrl);
   const { viewport } = useThree();
   const reducedMotion = window.matchMedia(
     "(prefers-reduced-motion: reduce)",
@@ -57,47 +123,52 @@ function FloatingGameBoy() {
   }, []);
 
   const model = useMemo(() => {
-    const clone = scene.clone(true);
+    return normalizeModel(gameBoyScene, 1.8);
+  }, [gameBoyScene]);
 
-    clone.traverse((child) => {
-      if (!(child instanceof THREE.Mesh)) {
-        return;
-      }
+  useLayoutEffect(() => {
+    const gameBoy = modelRef.current;
 
-      child.castShadow = true;
-      child.receiveShadow = true;
+    if (!gameBoy) {
+      return;
+    }
 
-      const materials = Array.isArray(child.material)
-        ? child.material
-        : [child.material];
+    const materials = getFadeMaterials(model);
 
+    if (reducedMotion) {
       materials.forEach((material) => {
-        if (
-          material instanceof THREE.MeshStandardMaterial ||
-          material instanceof THREE.MeshPhysicalMaterial
-        ) {
-          material.envMapIntensity = 0.75;
-          material.needsUpdate = true;
-        }
+        material.opacity = 1;
       });
-    });
+      return;
+    }
 
-    clone.updateMatrixWorld(true);
+    gameBoy.scale.setScalar(0.92);
 
-    const bounds = new THREE.Box3().setFromObject(clone);
-    const center = bounds.getCenter(new THREE.Vector3());
-    const size = bounds.getSize(new THREE.Vector3());
-    const maxDimension = Math.max(size.x, size.y, size.z);
-    const normalizedScale = maxDimension > 0 ? 1.8 / maxDimension : 1;
+    const timeline = gsap.timeline();
 
-    clone.position.copy(center).multiplyScalar(-1);
+    timeline
+      .to(materials, {
+        opacity: 1,
+        duration: 0.72,
+        ease: "power2.out",
+        stagger: 0.012,
+      })
+      .to(
+        gameBoy.scale,
+        {
+          x: 1,
+          y: 1,
+          z: 1,
+          duration: 0.82,
+          ease: "power3.out",
+        },
+        0,
+      );
 
-    const normalized = new THREE.Group();
-    normalized.scale.setScalar(normalizedScale);
-    normalized.add(clone);
-
-    return normalized;
-  }, [scene]);
+    return () => {
+      timeline.kill();
+    };
+  }, [model, reducedMotion]);
 
   useFrame(({ clock, pointer }, delta) => {
     const group = groupRef.current;
@@ -142,10 +213,10 @@ function FloatingGameBoy() {
   return (
     <group
       ref={groupRef}
-      position={[0.62, 0.04, 0]}
+      position={[0.38, 0.04, 0]}
       rotation={[-0.04, 0, -0.07]}
     >
-      <group ref={modelRef} rotation={[0.08, -0.16, 0]}>
+      <group ref={modelRef} rotation={[0.08, -0.42, -0.34]}>
         <primitive object={model} />
       </group>
     </group>
@@ -211,19 +282,6 @@ export default function HeroScene() {
       />
 
       <FloatingGameBoy />
-
-      <EffectComposer multisampling={0} enableNormalPass={false}>
-        <SMAA />
-        <BrightnessContrast brightness={0.015} contrast={0.055} />
-        <HueSaturation hue={0.005} saturation={0.075} />
-        <Bloom
-          intensity={0.16}
-          luminanceThreshold={0.86}
-          luminanceSmoothing={0.72}
-          mipmapBlur
-        />
-        <Noise opacity={0.009} blendFunction={BlendFunction.SOFT_LIGHT} />
-      </EffectComposer>
     </Canvas>
   );
 }

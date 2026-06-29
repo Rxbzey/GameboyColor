@@ -31,18 +31,11 @@ export default function ImmersiveScene() {
       const media = gsap.matchMedia();
 
       media.add("(min-width: 900px)", () => {
-        gsap.set(sceneMotion, { x: 0.1, y: 0.01, scale: 1 });
+        gsap.set(sceneMotion, { x: 0.04, y: 0.01, scale: 1 });
 
         if (reduceMotion) {
           return;
         }
-
-        gsap.from(scene, {
-          opacity: 0,
-          duration: 1.25,
-          delay: 0.45,
-          ease: "power3.out",
-        });
 
         gsap
           .timeline({
@@ -55,21 +48,21 @@ export default function ImmersiveScene() {
             },
           })
           .to(sceneMotion, {
-            x: 0.14,
+            x: 0.08,
             y: 0.035,
             scale: 1.08,
             duration: 0.43,
             ease: "none",
           })
           .to(sceneMotion, {
-            x: 0.32,
+            x: 0.24,
             y: -0.1,
             scale: 0.72,
             duration: 0.37,
             ease: "power1.inOut",
           })
           .to(sceneMotion, {
-            x: 0.29,
+            x: 0.22,
             y: -0.07,
             scale: 0.76,
             duration: 0.2,
@@ -78,7 +71,7 @@ export default function ImmersiveScene() {
       });
 
       media.add("(max-width: 899px)", () => {
-        gsap.set(sceneMotion, { x: 0, y: -0.05, scale: 0.76 });
+        gsap.set(sceneMotion, { x: -0.06, y: -0.05, scale: 0.76 });
 
         if (reduceMotion) {
           return;
@@ -95,14 +88,14 @@ export default function ImmersiveScene() {
             },
           })
           .to(sceneMotion, {
-            x: 0,
+            x: -0.04,
             y: 0.02,
             scale: 0.82,
             duration: 0.42,
             ease: "none",
           })
           .to(sceneMotion, {
-            x: 0.25,
+            x: 0.16,
             y: -0.16,
             scale: 0.56,
             duration: 0.58,
@@ -117,7 +110,7 @@ export default function ImmersiveScene() {
   }, []);
 
   return (
-    <div ref={sceneRef} className="immersive-scene" aria-hidden="true">
+    <div ref={sceneRef} className="immersive-scene is-visible" aria-hidden="true">
       <Suspense fallback={<div className="model-loading">Loading object</div>}>
         <HeroScene />
       </Suspense>
